@@ -3,7 +3,9 @@ unit Model.Conexao.Interfaces;
 interface
 
 uses
-  Data.DB, System.Classes;
+  Data.DB, System.Classes,
+  FireDAC.Comp.Client,
+  FireDAC.Stan.Param;
 
 type
 
@@ -59,6 +61,15 @@ type
     function CriaCampo(ANomeCampo: string = ''; ADataType: TFieldType = ftUnknown): iTable;
     function CalcFields(AEvent: TDataSetNotifyEvent): iTable;
     function FindField(AFieldName: String): Boolean;
+  end;
+
+  iStoredProc = interface
+    ['{424EDC92-DC5E-42DD-9F94-D2453ED7D4BF}']
+    function StoredProcName(const AValue: String): iStoredProc;
+    function Prepare: iStoredProc;
+    function ParamByName(const AName: String): TFDParam;
+    function ExecProc: iStoredProc;
+    function StoredProc: TFDStoredProc;
   end;
 
   iScript = interface

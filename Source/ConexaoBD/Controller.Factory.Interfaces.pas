@@ -17,6 +17,11 @@ type
     function Table: iTable;
   end;
 
+  iFactoryStoredProc = interface
+    ['{DE12B0CF-1D80-4740-A50F-81A253A949B1}']
+    function StoredProc(Connection: iConexao = nil): iStoredProc;
+  end;
+
   iFactoryConn = interface
     ['{3C9751A5-BED1-4477-A0B6-7DC69F07C7D1}']
     function Conn(ATipoConn: TipoConn): iConexao;
