@@ -7,8 +7,9 @@ interface
 
 uses
   System.SysUtils,
-  App.Config,
-  Sync.Context;
+  Database.Connection,
+  Sync.Context,
+  Cloud.R2.Client;
 
 type
   TSincronizadorFotosR2 = class
@@ -19,7 +20,6 @@ type
         ContentType: string;
       end;
     const
-      CHAVE_ULTIMA_SINCRONIZACAO = 'Ultima_Sincronizacao';
       TAMANHO_VERSAO = 12;
     var
       FContexto: TSyncContext;
@@ -30,7 +30,7 @@ type
     constructor Create(AContexto: TSyncContext; const AConfiguracao: TConfiguracaoR2);
 
     /// <summary>FOTO-RN-02: True se a sincronização deve rodar (avisa no log se estiver incompleta).</summary>
-    class function DeveExecutar(out AConfiguracao: TConfiguracaoR2): Boolean; static;
+    class function DeveExecutar(ABanco: TDatabase; out AConfiguracao: TConfiguracaoR2): Boolean; static;
 
     procedure Executar;
   end;
@@ -43,7 +43,7 @@ uses
   App.Log,
   Http.Client,
   Repository.Fotos,
-  Cloud.R2.Client;
+  Repository.ConfigR2;
 
 constructor TSincronizadorFotosR2.Create(AContexto: TSyncContext; const AConfiguracao: TConfiguracaoR2);
 begin
@@ -52,16 +52,25 @@ begin
   FConfiguracao := AConfiguracao;
 end;
 
-class function TSincronizadorFotosR2.DeveExecutar(out AConfiguracao: TConfiguracaoR2): Boolean;
+class function TSincronizadorFotosR2.DeveExecutar(ABanco: TDatabase;
+  out AConfiguracao: TConfiguracaoR2): Boolean;
+var
+  LRepositorio: TConfigR2Repository;
+  LIlegiveis: Boolean;
 begin
-  AConfiguracao := TConfiguracaoR2.Carregar;
+  LRepositorio := TConfigR2Repository.Create(ABanco);
+  try
+    AConfiguracao := LRepositorio.Carregar(LIlegiveis);
+  finally
+    LRepositorio.Free;
+  end;
   Result := False;
   if not AConfiguracao.Habilitado then
     Exit;
-  if AConfiguracao.CredenciaisIlegiveis then
+  if LIlegiveis then
   begin
-    TAppLog.Aviso('Fotos na nuvem: as credenciais do R2 foram gravadas em outro computador e não podem ' +
-      'ser lidas aqui. Abra Configurações > Fotos na nuvem e informe-as de novo.');
+    TAppLog.Aviso('Fotos na nuvem: as credenciais do R2 gravadas no banco não puderam ser abertas. ' +
+      'Abra Configurações > Fotos na nuvem e informe-as de novo.');
     Exit;
   end;
   if not AConfiguracao.Completa then
@@ -120,6 +129,7 @@ end;
 procedure TSincronizadorFotosR2.Executar;
 var
   LRepositorio: TFotosRepository;
+  LConfigRepositorio: TConfigR2Repository;
   LCliente: TR2Client;
   LFotos: TFDQuery;
   LInicio, LUltimaSincronizacao: TDateTime;
@@ -136,6 +146,7 @@ begin
   LFalhas := 0;
 
   LRepositorio := TFotosRepository.Create(FContexto.Banco);
+  LConfigRepositorio := TConfigR2Repository.Create(FContexto.Banco);
   LCliente := TR2Client.Create(FConfiguracao,
     procedure(AMilissegundos: Integer)
     begin
@@ -148,7 +159,7 @@ begin
       raise Exception.CreateFmt('A filial %d não tem CNPJ cadastrado; ele é usado como pasta das fotos.',
         [FContexto.Configuracao.ByteFilial]);
 
-    LUltimaSincronizacao := TAppIni.LerData(SECAO_R2_CLOUD, CHAVE_ULTIMA_SINCRONIZACAO, 0);
+    LUltimaSincronizacao := LConfigRepositorio.UltimaSincronizacao;
 
     // FOTO-RN-04
     LFotos := LRepositorio.FotosParaEnviar(LCnpj, LUltimaSincronizacao);
@@ -199,13 +210,13 @@ begin
     finally
       LFotos.Free;
     end;
+    if LFalhas = 0 then
+      LConfigRepositorio.GravarUltimaSincronizacao(LInicio);
   finally
     LCliente.Free;
+    LConfigRepositorio.Free;
     LRepositorio.Free;
   end;
-
-  if LFalhas = 0 then
-    TAppIni.GravarData(SECAO_R2_CLOUD, CHAVE_ULTIMA_SINCRONIZACAO, LInicio);
 
   if LEnviadas + LFalhas + LIgnoradas > 0 then
     TAppLog.Info(Format('Fotos na nuvem: %d enviada(s), %d sem alteração, %d ignorada(s), %d com falha.',

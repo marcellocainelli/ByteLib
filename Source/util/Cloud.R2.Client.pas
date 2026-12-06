@@ -2,16 +2,32 @@
 
 { Envio de arquivos para o Cloudflare R2 (API compatível com S3, assinatura AWS Signature V4).
   Baseado no Prj_R2Cloudfare, reduzido ao upload e com o HTTP pelo THttpClient (RestRequest4D).
-  Regras em specs/features/fotos-r2.md - seção "Protocolo R2". }
+  Regras em specs/features/fotos-r2.md - seção "Protocolo R2".
+
+  Unit compartilhada: não sabe onde a configuração é guardada nem como é criptografada.
+  Quem usa carrega TConfiguracaoR2 (no ByteEcommerce: Repository.ConfigR2) e passa os dados abertos. }
 
 interface
 
 uses
   System.SysUtils,
-  App.Config,
   Http.Client;
 
 type
+  /// <summary>Acesso ao bucket R2, com as credenciais já abertas.</summary>
+  TConfiguracaoR2 = record
+    Habilitado: Boolean;
+    AccountId: string;
+    AccessKeyId: string;
+    SecretAccessKey: string;
+    Bucket: string;
+    /// <summary>Endereço público do bucket (r2.dev ou domínio próprio).</summary>
+    UrlPublica: string;
+
+    /// <summary>True quando todos os campos de acesso estão preenchidos.</summary>
+    function Completa: Boolean;
+  end;
+
   TR2Client = class
   strict private
     const
@@ -49,6 +65,14 @@ uses
   System.Hash,
   System.DateUtils,
   System.StrUtils;
+
+{ TConfiguracaoR2 }
+
+function TConfiguracaoR2.Completa: Boolean;
+begin
+  Result := (Trim(AccountId) <> '') and (Trim(AccessKeyId) <> '') and (Trim(SecretAccessKey) <> '') and
+    (Trim(Bucket) <> '') and (Trim(UrlPublica) <> '');
+end;
 
 function Hex(const ABytes: TBytes): string;
 const
