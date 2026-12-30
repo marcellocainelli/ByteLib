@@ -83,7 +83,7 @@ end;
 
 function TConsumidor.DtSrc: TDataSource;
 begin
-
+  Result:= FEntidadeBase.DataSource;
 end;
 
 end.

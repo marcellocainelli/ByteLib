@@ -9,7 +9,6 @@ Type
   TOrc_FormaPagamento = class(TInterfacedObject, iEntidade)
     private
       FEntidadeBase: iEntidadeBase<iEntidade>;
-      procedure OnNewRecord(DataSet: TDataSet);
     public
       constructor Create;
       destructor Destroy; override;
@@ -76,11 +75,6 @@ end;
 function TOrc_FormaPagamento.DtSrc: TDataSource;
 begin
   Result:= FEntidadeBase.DataSource;
-end;
-
-procedure TOrc_FormaPagamento.OnNewRecord(DataSet: TDataSet);
-begin
-
 end;
 
 end.
